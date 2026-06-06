@@ -1,1 +1,6 @@
 .claude/skills/
+__pycache__/
+*.pyc
+*.pyo
+*.egg-info/
+.pytest_cache/
