@@ -1,0 +1,12 @@
+.git
+.gitignore
+.claude
+tests/
+*.pyc
+__pycache__
+*.egg-info
+.pytest_cache
+mcp_client_test.py
+deploy.sh
+cloudbuild.yaml
+CLAUDE.md
