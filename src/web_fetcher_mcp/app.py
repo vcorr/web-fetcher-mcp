@@ -7,10 +7,12 @@ from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
 from .browser import BrowserPool, browser_lifespan
+from .errors import WebFetcherError, error_response
+from .ssrf import validate_url
 from .extract import auto_extract, _word_count
 from .images import extract_images
 from .metadata import extract_metadata
-from .schema import ReadUrlResponse, ErrorResponse
+from .schema import ReadUrlResponse
 
 MAX_MARKDOWN_WORDS = 50_000
 
@@ -30,7 +32,7 @@ async def health():
     return {"status": "ok"}
 
 
-@app.post("/read_url", response_model=ReadUrlResponse)
+@app.post("/read_url")
 async def read_url(request: Request):
     body = await request.json()
     url: str = body.get("url", "")
@@ -39,18 +41,22 @@ async def read_url(request: Request):
     if not url:
         return JSONResponse(status_code=422, content={"detail": "url is required"})
 
+    try:
+        validate_url(url)
+    except WebFetcherError as exc:
+        return JSONResponse(status_code=200, content=error_response(exc))
+
     pool: BrowserPool = request.app.state.browser
 
     try:
         result = await pool.render_page(url, timeout_ms=timeout_ms)
+    except WebFetcherError as exc:
+        return JSONResponse(status_code=200, content=error_response(exc))
     except Exception as exc:
+        from .errors import RenderFailedError
         return JSONResponse(
             status_code=200,
-            content=ErrorResponse(
-                error_code="render_failed",
-                message=str(exc),
-                url=url,
-            ).model_dump(),
+            content=error_response(RenderFailedError(str(exc), url=url)),
         )
 
     raw_html = result.html
