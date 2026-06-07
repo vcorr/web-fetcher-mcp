@@ -45,12 +45,13 @@ async def test_ssrf_blocked_private_range(client):
 
 async def test_timeout_error_returns_structured(client):
     from web_fetcher_mcp.browser import BrowserPool
+    from web_fetcher_mcp import mcp_server
     mock_pool = AsyncMock(spec=BrowserPool)
     mock_pool.render_page.side_effect = RenderTimeoutError("timed out", url="https://slow.example.com")
-    app.state.browser = mock_pool
 
-    with patch("web_fetcher_mcp.app.validate_url", return_value="https://slow.example.com"):
-        resp = await client.post("/read_url", json={"url": "https://slow.example.com"})
+    with patch.object(mcp_server.mcp, "_lifespan_result", {"browser": mock_pool}):
+        with patch("web_fetcher_mcp.app.validate_url", return_value="https://slow.example.com"):
+            resp = await client.post("/read_url", json={"url": "https://slow.example.com"})
     assert resp.status_code == 200
     data = resp.json()
     assert data["error_code"] == "timeout"
@@ -59,12 +60,13 @@ async def test_timeout_error_returns_structured(client):
 
 async def test_bot_blocked_returns_structured(client):
     from web_fetcher_mcp.browser import BrowserPool
+    from web_fetcher_mcp import mcp_server
     mock_pool = AsyncMock(spec=BrowserPool)
     mock_pool.render_page.side_effect = BotBlockedError("bot detected", url="https://protected.example.com")
-    app.state.browser = mock_pool
 
-    with patch("web_fetcher_mcp.app.validate_url", return_value="https://protected.example.com"):
-        resp = await client.post("/read_url", json={"url": "https://protected.example.com"})
+    with patch.object(mcp_server.mcp, "_lifespan_result", {"browser": mock_pool}):
+        with patch("web_fetcher_mcp.app.validate_url", return_value="https://protected.example.com"):
+            resp = await client.post("/read_url", json={"url": "https://protected.example.com"})
     assert resp.status_code == 200
     data = resp.json()
     assert data["error_code"] == "bot_blocked"
@@ -72,12 +74,13 @@ async def test_bot_blocked_returns_structured(client):
 
 async def test_empty_body_returns_structured(client):
     from web_fetcher_mcp.browser import BrowserPool
+    from web_fetcher_mcp import mcp_server
     mock_pool = AsyncMock(spec=BrowserPool)
     mock_pool.render_page.side_effect = EmptyBodyError("empty page", url="https://empty.example.com")
-    app.state.browser = mock_pool
 
-    with patch("web_fetcher_mcp.app.validate_url", return_value="https://empty.example.com"):
-        resp = await client.post("/read_url", json={"url": "https://empty.example.com"})
+    with patch.object(mcp_server.mcp, "_lifespan_result", {"browser": mock_pool}):
+        with patch("web_fetcher_mcp.app.validate_url", return_value="https://empty.example.com"):
+            resp = await client.post("/read_url", json={"url": "https://empty.example.com"})
     assert resp.status_code == 200
     data = resp.json()
     assert data["error_code"] == "empty_body"
